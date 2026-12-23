@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'; connect-src 'none'">
+<title>Imoetz | Buka dokumen</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff5f4;color:#122e38;font:1rem/1.5 system-ui,sans-serif}
+main{width:min(100%,33rem);margin:clamp(.8rem,6vh,4rem) auto;padding:1.1rem}
+header,header b,footer,button,a,.pick{display:flex;align-items:center}
+header{justify-content:space-between;margin:0 .2rem 1.3rem}
+header b{font-size:1.35rem;letter-spacing:-.05em;gap:.55rem}
+small{font-size:.86rem;color:#406163;font-weight:600}
+form{background:white;border:1px solid #d5e2df;box-shadow:0 16px 48px #103f3b0a;border-radius:1.45rem;padding:clamp(1.2rem,5vw,2rem)}
+h1{font-size:clamp(1.6rem,6.5vw,2rem);letter-spacing:-.04em;line-height:1.2;margin:0 0 .5rem}
+p{color:#445f65;margin:0}label,summary{font-size:.95rem;font-weight:600;display:block;margin:1.25rem 0 .45rem}summary{color:#076757;cursor:pointer;display:list-item}
+input,button,.pick,a{font:inherit;color:inherit;padding:.82rem 1rem;border-radius:.7rem;min-width:0;width:100%;border:1px solid #abc1c1}
+.pick{cursor:pointer;border:1px dashed #459484;gap:.9rem;background:#f2faf7;position:relative;color:#075f51;margin:1.35rem 0 .7rem;min-height:5rem}
+.pick input{position:absolute;inset:0;opacity:0;height:100%;cursor:pointer}
+.pick b{overflow-wrap:anywhere;min-width:0}
+.pick:focus-within,:focus-visible{outline:3px solid #098778;outline-offset:3px}
+svg{flex-shrink:0}
+button,a{justify-content:center;gap:.65rem;font-weight:650;background:#076955;color:white;border:none;cursor:pointer;text-decoration:none;margin-top:1.4rem}
+button:disabled{cursor:wait;opacity:.7}button:hover,a:hover{background:#094f43}
+footer{gap:.6rem;align-items:flex-start;margin:1.1rem .4rem;font-size:.88rem;color:#4b6567}
+#mode{color:#126257;font-size:.9rem}#mode:empty{display:none}
+#status:not(:empty){background:#eaf7f0;border-radius:.75rem;padding:1rem;margin-top:1rem;overflow-wrap:anywhere}
+#status.error:not(:empty){background:#fff1ea;color:#873c19}
+code{display:block;margin:.55rem 0;font-size:.9rem}a{margin-top:.8rem}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><b><svg width="34" height="36" viewBox="0 0 34 36" aria-hidden="true"><path fill="#066652" d="M17 1 32 7v10q0 11-15 18Q2 28 2 17V7Z"/><path fill="none" stroke="#ccffe7" stroke-width="3" d="m10 17 5 5 9-10"/></svg>Imoetz</b><small>AES-256</small></header>
+<form id="panel" autocomplete="off">
+<h1>Buka dokumen</h1>
+<p>Pilih file .aes yang sudah kamu unduh dari WhatsApp.</p>
+<label class="pick">
+<svg width="28" height="32" viewBox="0 0 28 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 2h14l8 8v20H3zM17 2v9h8M9 20h10M14 15v10"/></svg>
+<b id="filename">Pilih file .aes</b><input type="file" id="file" required aria-label="Pilih file .aes">
+</label>
+<p id="mode" aria-live="polite"></p>
+<label for="pass">Frasa sandi</label>
+<input id="pass" type="password" required autocomplete="off" placeholder="Sandi dari pengirim">
+<details id="refbox" hidden>
+<summary id="refsummary">Cocokkan versi dengan SHA-256</summary>
+<p id="reason"></p>
+<label for="ref">SHA-256 dokumen asli</label>
+<input id="ref" placeholder="Tempel 64 karakter dari pengirim" spellcheck="false" autocapitalize="none">
+</details>
+<button id="go">Verifikasi dan buka</button>
+<div id="status" role="status" aria-live="polite"></div>
+<noscript>Pembaca memerlukan JavaScript. Buka berkas HTML di browser, di luar pratinjau pesan.</noscript>
+</form>
+<footer><svg width="18" height="21" viewBox="0 0 20 22" stroke="currentColor" fill="none" stroke-width="1.7" aria-hidden="true"><rect x="3" y="9" width="14" height="11" rx="2"/><path d="M6 9V6a4 4 0 0 1 8 0v3M10 13v3"/></svg>File dan sandi diproses di perangkat ini. Gunakan pembaca dari sumber tepercaya.</footer>
+</main>
+<script id="crypto">
+"use strict";
+function modeOf(header, length) {
+  if(new TextDecoder().decode(header.slice(0,6))==="IMOETZ"){
+    if(header[6]===1 && length>=51) return "GCM";
+    if(header[6]===3 && length>=55 && (length-39)%16===0) return "CBC";
+  }
+  throw Error("File tidak dikenali. Pilih dokumen .aes Imoetz yang lengkap.");
+}
+async function openDocument(data, password, reference) {
+  const api=globalThis.crypto?.subtle;
+  if(!api) throw Error("Web Crypto tidak tersedia. Gunakan browser yang mendukungnya.");
+  const mode=modeOf(data,data.length), cbc=mode==="CBC";
+  const expected=reference.trim().toLowerCase();
+  if(cbc&&!expected) throw Error("Masukkan SHA-256 dokumen asli dari sumber tepercaya.");
+  if(expected&&!/^[a-f0-9]{64}$/.test(expected)) throw Error("SHA-256 harus terdiri dari 64 karakter heksadesimal.");
+  const base=await api.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"]);
+  const name="AES-"+mode, end=cbc?39:35;
+  const key=await api.deriveKey({name:"PBKDF2",hash:"SHA-256",salt:data.slice(7,23),iterations:600000},
+    base,{name,length:256},false,["decrypt"]);
+  const iv=data.slice(23,end);
+  const failure="CBC tidak memiliki tag. Periksa sandi, file dan SHA-256 acuan.";
+  let plain;
+  try {
+    plain=await api.decrypt(cbc?{name,iv}:{name,iv,additionalData:data.slice(0,end),tagLength:128},
+                            key,data.slice(end));
+  } catch {
+    throw Error(cbc?failure:"Tag GCM tidak valid. Periksa sandi dan file.");
+  }
+  const hash=Array.from(new Uint8Array(await api.digest("SHA-256",plain)),v=>v.toString(16).padStart(2,"0")).join("");
+  if(expected && hash!==expected) throw Error(cbc?failure:"Tag GCM valid, tetapi SHA-256 berbeda dari acuan. Periksa versi dokumen.");
+  return {plain,hash,mode};
+}
+</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), statusBox=$("status");
+let url, ready;
+function clearResult(){
+  if(url) URL.revokeObjectURL(url);
+  url=null;
+  statusBox.className="";
+  statusBox.replaceChildren();
+}
+function fail(message){
+  clearResult();
+  statusBox.className="error";
+  statusBox.textContent=message;
+}
+const supported=!!(globalThis.crypto?.subtle && globalThis.TextDecoder && Blob.prototype.arrayBuffer);
+if(!supported){
+  fail("Pembaca ini memerlukan Web Crypto. Buka di browser terbaru yang mendukung file lokal atau melalui HTTPS.");
+  $("go").disabled=true;
+}
+$("panel").oninput=()=>{if(supported)clearResult()};
+$("file").onchange=async()=>{
+  ready=null;
+  const file=$("file").files[0];
+  $("filename").textContent=file?.name||"Pilih file .aes";
+  $("mode").textContent=$("ref").value=$("pass").value="";
+  $("refbox").hidden=true;
+  if(!file||!supported)return;
+  try{
+    const bytes=await file.slice(0,7).arrayBuffer();
+    if(file!==$("file").files[0])return;
+    const mode=modeOf(new Uint8Array(bytes),file.size), cbc=mode==="CBC";
+    $("mode").textContent="AES-256-"+mode+"  ·  "+file.size.toLocaleString("id-ID")+" byte";
+    $("refbox").hidden=false;
+    $("refbox").open=cbc;
+    $("refsummary").textContent=cbc?"Cek SHA-256 wajib untuk CBC":"Cek versi dengan SHA-256 (opsional)";
+    $("reason").textContent=cbc?"CBC tidak memiliki tag. Minta hash asli lewat kanal tepercaya yang terpisah.":"Tag GCM diperiksa otomatis. Tambahkan hash asli untuk memastikan versi dokumen.";
+    ready=file;
+  }catch(error){fail(error.message)}
+};
+$("panel").onsubmit=async event=>{
+  event.preventDefault();
+  if(!supported||$("go").disabled)return;
+  if(!ready||ready!==$("file").files[0]){fail("Pilih file .aes Imoetz yang dikenali.");return}
+  clearResult();
+  const file=ready, ref=$("ref").value.trim();
+  const fields=document.querySelectorAll("input,button");
+  fields.forEach(field=>field.disabled=true);
+  $("go").textContent="Memeriksa dokumen…";
+  try{
+    const {plain,hash,mode}=await openDocument(new Uint8Array(await file.arrayBuffer()),$("pass").value,ref);
+    const link=document.createElement("a");
+    const name=file.name.replace(/(\.(gcm|cbc))?\.aes$/i,"");
+    link.download=/\.(txt|pdf|docx)$/i.test(name)?name:"dokumen.pulih";
+    url=URL.createObjectURL(new Blob([plain],{type:"application/octet-stream"}));
+    link.href=url;
+    link.textContent="Unduh dokumen";
+    const code=document.createElement("code");
+    code.textContent=hash;
+    const text=(mode==="GCM"?"Tag GCM valid. ":"")+(ref?"SHA-256 cocok. ":"");
+    statusBox.append(text,document.createElement("br"),"SHA-256 hasil dekripsi",code,link);
+    link.focus({preventScroll:true});
+  }catch(error){fail(error.message||"File gagal dibuka.")}
+  finally{
+    $("pass").value="";
+    fields.forEach(field=>field.disabled=false);
+    $("go").textContent="Verifikasi dan buka";
+    statusBox.scrollIntoView({block:"nearest"});
+  }
+};
+</script>
+</body></html>

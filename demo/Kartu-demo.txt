@@ -1,0 +1,12 @@
+IMOETZ  /  DATA LATIHAN PUBLIK
+Sandi untuk keempat file contoh
+Praktik-Imoetz-26
+
+SHA-256 Jadwal A (09.00 WIB)
+a7a9d972361d0e5d74d0129fc5e8461fc5d9937f35c682116c0d274445587e31
+
+SHA-256 Jadwal B (13.00 WIB)
+57f2be68011fd334a59d9a8cc51a3e1071af66a97e3c884ec974a70d3ed05e0c
+
+Gunakan hanya untuk dokumen latihan. Untuk demo orang tanpa sandi, buat
+paket baru dengan sandi privat. Jangan bagikan kartu ini sebagai kunci pribadi.

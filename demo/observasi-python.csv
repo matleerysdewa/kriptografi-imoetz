@@ -1,0 +1,9 @@
+﻿mode,dokumen,sandi,acuan,status,keterangan
+CBC,A,benar,A,Lulus,"SHA-256 cocok, tanpa tag"
+CBC,A,salah,A,Ditolak,"CBC tidak memiliki tag. Periksa sandi, file dan SHA-256 acuan."
+CBC,B,benar,A,Ditolak,"CBC tidak memiliki tag. Periksa sandi, file dan SHA-256 acuan."
+CBC,B,benar,B,Lulus,"SHA-256 cocok, tanpa tag"
+GCM,A,benar,A,Lulus,Tag valid dan SHA-256 cocok
+GCM,A,salah,A,Ditolak,Tag GCM tidak valid. Periksa sandi dan file.
+GCM,B,benar,A,Ditolak,"Tag GCM valid, tetapi SHA-256 berbeda dari acuan. Periksa versi dokumen."
+GCM,B,benar,B,Lulus,Tag valid dan SHA-256 cocok
